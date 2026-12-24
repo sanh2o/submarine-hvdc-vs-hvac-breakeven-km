@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Calculator · Subsea HVDC vs. HVAC Breakeven</title>
+<link rel="stylesheet" href="css/site.css">
+</head><body>
+<header class="mast"><div class="in"></div></header>
+<main class="wrap">
+<section class="hero" style="padding-bottom:0">
+  <div class="kicker">Interactive Lab · #352 · Energy exotics & grid underbelly</div>
+  <h1>Dial converter capex, $/km & cable length</h1>
+</section>
+<div class="calc">
+  <aside class="card side">
+<div class="ctl"><label>Subsea length (km) <span class="v" id="l-km"></span></label><input id="r-km" type="range" min="10" max="200" step="10" value="90"></div>
+<div class="ctl"><label>HVDC converter pair ($M) <span class="v" id="l-cv"></span></label><input id="r-cv" type="range" min="150" max="450" step="25" value="260"></div>
+<div class="ctl"><label>HVAC cost ($M/km) <span class="v" id="l-ac"></span></label><input id="r-ac" type="range" min="4.0" max="9.0" step="0.5" value="6.5"></div></aside>
+  <section>
+    <div class="kpis" id="ck" style="margin-bottom:16px"></div>
+    <div class="card panel">
+      <h3 id="cc-title">HVDC vs. HVAC total cost curves ($M)</h3>
+      <div id="cc"></div>
+    </div>
+  </section>
+</div>
+</main>
+<footer><div class="in"></div></footer>
+<script type="module">
+import { COL, fmt, svg, text, scale, nice, ticks, hover, clear, renderChrome } from './js/kit.js';
+import { hvacCostM, hvdcCostM, breakevenKm } from './js/model.js';
+renderChrome({ brandMain: "Charging Current Wall", brandSub: "Distance vs. Converter Cost", repo: "https://github.com/sanh2o/submarine-hvdc-vs-hvac-breakeven-km", tabs: [['home','index.html',"Overview"],['calc','calculator.html',"Calculator"],['meth','methods.html',"Methods"]], active: 'calc', footerHtml: '<span>Zero-LLM browser math</span><span>MIT License</span>' });
+const data = await (await fetch('./data/study.json')).json();
+const rk=document.getElementById('r-km'), rc=document.getElementById('r-cv'), ra=document.getElementById('r-ac');
+function render(){
+  const km=+rk.value, cv=+rc.value, ac=+ra.value;
+  document.getElementById('l-km').textContent=`${km} km`;
+  document.getElementById('l-cv').textContent=`$${cv}M`;
+  document.getElementById('l-ac').textContent=`$${ac.toFixed(1)}M/km`;
+  const cAc=hvacCostM(km,45,ac), cDc=hvdcCostM(km,cv,2.9), bk=breakevenKm(cv,45,ac,2.9);
+  document.getElementById('ck').innerHTML=`<div class="kpi ${cAc<cDc?'good':'warn'}"><b>$${cAc.toFixed(0)}M</b><span>HVAC link cost</span></div><div class="kpi ${cDc<=cAc?'good':'warn'}"><b>$${cDc.toFixed(0)}M</b><span>HVDC link cost</span></div><div class="kpi"><b>${bk>400?'>400':bk.toFixed(0)} km</b><span>Breakeven km</span></div><div class="kpi good"><b>${cDc<=cAc?'HVDC':'HVAC'}</b><span>Cheaper option</span></div>`;
+  const host=clear(document.getElementById('cc')),W=560,H=195,xs=[0,40,80,120,160,200];
+  const mx=Math.max(hvacCostM(200,45,ac),hvdcCostM(200,cv,2.9))*1.08, sx=scale(0,200,52,W-30), sy=scale(0,mx,155,20);
+  const g=svg('svg',{viewBox:`0 0 ${W} ${H}`,class:'chart'},host);
+  ticks(mx,4).forEach(t=>{svg('line',{x1:52,x2:W-30,y1:sy(t),y2:sy(t),stroke:COL.line},g);text(g,46,sy(t)+4,`$${t.toFixed(0)}`,{'text-anchor':'end','font-size':10});});
+  svg('line',{x1:sx(0),x2:sx(200),y1:sy(hvacCostM(0,45,ac)),y2:sy(hvacCostM(200,45,ac)),stroke:COL.terra,'stroke-width':2.5},g);
+  svg('line',{x1:sx(0),x2:sx(200),y1:sy(hvdcCostM(0,cv,2.9)),y2:sy(hvdcCostM(200,cv,2.9)),stroke:COL.teal,'stroke-width':2.5},g);
+  xs.forEach(x=>text(g,sx(x),172,`${x}km`,{'text-anchor':'middle','font-size':10}));
+}
+[rk,rc,ra].forEach(e=>{e.addEventListener('input',render);e.addEventListener('change',render);});
+render();
+;(() => {
+  const sync = () => {
+    const qs = new URLSearchParams();
+    document.querySelectorAll('input[type="range"],select').forEach((el, i) => qs.set(el.id || `p${i}`, el.value));
+    if ([...qs.keys()].length) history.replaceState(null, '', `?${qs.toString()}`);
+  };
+  document.querySelectorAll('input[type="range"],select').forEach((el) => {
+    el.addEventListener('input', sync);
+    el.addEventListener('change', sync);
+  });
+})();
+</script>
+</body></html>

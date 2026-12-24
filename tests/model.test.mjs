@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { hvacCostM, hvdcCostM, breakevenKm } from '../web/js/model.js';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const data = JSON.parse(fs.readFileSync(path.join(root, 'web/data/study.json'), 'utf8'));
+
+test('6 distance points present', () => assert.equal(data.dists.length, 6));
+test('breakeven equates HVDC and HVAC exactly', () => { const bk = breakevenKm(260, 45, 6.5, 2.9); assert.ok(Math.abs(hvacCostM(bk,45,6.5) - hvdcCostM(bk,260,2.9)) < 1e-9); });
+test('default subsea breakeven ~59.7 km', () => assert.ok(Math.abs(breakevenKm(260, 45, 6.5, 2.9) - 59.72) < 0.1));
+test('short 20 km link favors HVAC', () => assert.ok(hvacCostM(20) < hvdcCostM(20)));
+test('long 140 km link strongly favors HVDC', () => assert.ok(hvdcCostM(140) < hvacCostM(140)));
+test('higher converter capex pushes breakeven further', () => assert.ok(breakevenKm(400) > breakevenKm(200)));
+test('higher AC $/km pulls breakeven closer', () => assert.ok(breakevenKm(260, 45, 8.0, 2.9) < breakevenKm(260, 45, 5.0, 2.9)));
+test('0 km returns fixed station costs', () => { assert.equal(hvacCostM(0), 45); assert.equal(hvdcCostM(0), 260); });
+test('equal slopes return Infinity breakeven', () => assert.equal(breakevenKm(260, 45, 4, 4), Infinity));
+test('costs strictly increase with distance', () => assert.ok(hvdcCostM(100) > hvdcCostM(50)));
+test('dists sorted ascending', () => { for(let i=0;i<5;i++) assert.ok(data.dists[i] < data.dists[i+1]); });
+test('100 km HVDC saves > $140M vs HVAC', () => assert.ok(hvacCostM(100) - hvdcCostM(100) > 140));

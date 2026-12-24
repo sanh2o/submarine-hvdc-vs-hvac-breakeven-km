@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Subsea HVDC vs. HVAC Breakeven</title>
+<meta name="description" content="At what undersea distance does an expensive HVDC converter station beat classic AC cables?">
+<meta property="og:title" content="Subsea HVDC vs. HVAC Breakeven">
+<meta property="og:image" content="og-card.png">
+<link rel="stylesheet" href="css/site.css">
+</head><body>
+<header class="mast"><div class="in"></div></header>
+<main class="wrap">
+<section class="hero">
+  <div class="kicker">Tier 3 Audit · #352 · Energy exotics & grid underbelly · GridAtlas · GB / NO / JP / IN / AU</div>
+  <h1>At what undersea distance does an expensive HVDC converter station beat classic AC cables?</h1>
+  <p class="thesis" id="thesis">Computing baseline from open parameters...</p>
+</section>
+<div class="kpis" id="kpis"></div>
+<div class="card panel" style="margin:16px 0">
+  <h3>Total 1 GW subsea link cost ($M) vs. distance (20–160 km)</h3>
+  <div id="chart"></div>
+  <p class="small" style="margin:8px 0 0;color:var(--muted)" id="chart-note">Subsea AC hits a physical capacitive-charging limit near 80–100 km unless mid-sea compensation platforms are built.</p>
+</div>
+<div class="card panel">
+  <div class="sec-h"><h3 style="margin:0">HVDC vs. HVAC cost & distance crossover</h3><a class="small" href="calculator.html">Open interactive lab →</a></div>
+  <div class="tbl"><table id="tbl"></table></div>
+</div>
+</main>
+<footer><div class="in"></div></footer>
+<script type="module">
+import { COL, fmt, svg, text, scale, nice, ticks, hover, clear, renderChrome } from './js/kit.js';
+import { hvacCostM, hvdcCostM, breakevenKm } from './js/model.js';
+renderChrome({ brandMain: "Charging Current Wall", brandSub: "Distance vs. Converter Cost", repo: "https://github.com/sanh2o/submarine-hvdc-vs-hvac-breakeven-km", tabs: [['home','index.html',"Overview"],['calc','calculator.html',"Calculator"],['meth','methods.html',"Methods"]], active: 'home', footerHtml: '<span>Open-data &amp; first-principles audit</span><span>MIT License</span>' });
+const data = await (await fetch('./data/study.json')).json();
+const d0=data.defaults, bk=breakevenKm(d0.conv_m,d0.ac_end_m,d0.ac_m_km,d0.dc_m_km);
+const rows=data.dists.map(km=>({km,ac:hvacCostM(km,d0.ac_end_m,d0.ac_m_km),dc:hvdcCostM(km,d0.conv_m,d0.dc_m_km)}));
+document.getElementById('thesis').innerHTML = `Subsea cables act like giant capacitors that swallow AC current. Beyond <strong>${bk.toFixed(0)} km</strong>, paying for <strong>$260M in HVDC converters</strong> beats AC’s steeper cable-and-loss cost — saving <strong>$${(rows[5].ac-rows[5].dc).toFixed(0)}M</strong> at 140 km.`;
+document.getElementById('kpis').innerHTML = `<div class="kpi"><b>${bk.toFixed(0)} km</b><span>Subsea crossover</span></div><div class="kpi good"><b>$${rows[0].ac.toFixed(0)}M</b><span>20 km HVAC (cheaper)</span></div><div class="kpi good"><b>$${rows[5].dc.toFixed(0)}M</b><span>140 km HVDC (cheaper)</span></div><div class="kpi warn"><b>$${rows[5].ac.toFixed(0)}M</b><span>140 km HVAC</span></div>`;
+const W=680, H=215, px=60, py=18, pw=W-90, ph=H-48;
+const sx=scale(20,140,px,px+pw), sy=scale(0,1050,py+ph,py);
+const g=svg('svg',{viewBox:`0 0 ${W} ${H}`,class:'chart'},document.getElementById('chart'));
+[0,250,500,750,1000].forEach(t=>{svg('line',{x1:px,x2:px+pw,y1:sy(t),y2:sy(t),stroke:COL.line},g);text(g,px-8,sy(t)+4,`$${t}M`,{'text-anchor':'end','font-size':10});});
+svg('path',{d:rows.map((r,i)=>`${i?'L':'M'}${sx(r.km)},${sy(r.ac)}`).join(' '),fill:'none',stroke:COL.terra,'stroke-width':2.6},g);
+svg('path',{d:rows.map((r,i)=>`${i?'L':'M'}${sx(r.km)},${sy(r.dc)}`).join(' '),fill:'none',stroke:COL.teal,'stroke-width':2.6},g);
+svg('circle',{cx:sx(bk),cy:sy(hvdcCostM(bk,d0.conv_m,d0.dc_m_km)),r:6,fill:COL.ochre,stroke:'#fff','stroke-width':1.5},g);
+text(g,sx(bk),sy(hvdcCostM(bk))-12,`${bk.toFixed(0)} km`,{'text-anchor':'middle',class:'lbl'});
+data.dists.forEach(k=>text(g,sx(k),py+ph+16,`${k} km`,{'text-anchor':'middle','font-size':10}));
+document.getElementById('tbl').innerHTML = `<thead><tr><th>Length</th><th class="num">HVAC ($M)</th><th class="num">HVDC ($M)</th><th>Winner</th></tr></thead><tbody>`+rows.map(r=>`<tr><td>${r.km} km</td><td class="num">$${r.ac.toFixed(0)}M</td><td class="num">$${r.dc.toFixed(0)}M</td><td><strong>${r.dc<r.ac?'HVDC':'HVAC'}</strong></td></tr>`).join('')+`</tbody>`;
+</script>
+</body></html>
